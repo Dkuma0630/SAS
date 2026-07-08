@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>動的役割・シフトアサインシステム（完成版）</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #eff6ff;
+            --bg: #f8fafc;
+            --border: #cbd5e1;
+            --danger: #dc2626;
+            --warning: #eab308;
+            --success: #16a34a;
+            --dark: #334155;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            margin: 0; padding: 0;
+            background-color: var(--bg); color: #333;
+            display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+        }
+        
+        /* ─── ヘッダー & タブ ─── */
+        header {
+            background-color: var(--primary); color: white;
+            padding: 10px 20px 0 20px;
+            display: flex; flex-direction: column; gap: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .header-top {
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .tab-container {
+            display: flex; gap: 5px; align-items: flex-end; overflow-x: auto;
+        }
+        .tab {
+            background: rgba(255,255,255,0.2); color: #cbd5e1;
+            padding: 8px 16px; border-radius: 8px 8px 0 0;
+            cursor: pointer; font-size: 0.9em; font-weight: bold;
+            border: none; white-space: nowrap; transition: all 0.2s;
+        }
+        .tab.active {
+            background: var(--bg); color: var(--primary);
+        }
+        .add-tab-btn {
+            background: #16a34a; color: white; border: none;
+            padding: 6px 12px; border-radius: 4px; margin-bottom: 5px;
+            cursor: pointer; font-weight: bold; font-size: 0.85em;
+        }
+
+        /* ─── メインレイアウト（左右分割） ─── */
+        .container {
+            display: flex; flex: 1; overflow: hidden;
+        }
+        .sidebar {
+            width: 300px; border-right: 1px solid var(--border);
+            background: white; padding: 20px; box-sizing: border-box;
+            display: flex; flex-direction: column; gap: 20px; overflow-y: auto;
+        }
+        .main-content {
+            flex: 1; padding: 20px; box-sizing: border-box;
+            overflow-y: auto; display: flex; flex-direction: column; gap: 20px;
+        }
+
+        /* ─── コンポーネント ─── */
+        .config-section {
+            background: #f1f5f9; padding: 15px; border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        .form-group {
+            margin-bottom: 12px;
+        }
+        .form-group:last-child { margin-bottom: 0; }
+        label {
+            display: block; font-weight: bold; margin-bottom: 5px; font-size: 0.85em; color: var(--dark);
+        }
+        input, select, textarea {
+            width: 100%; padding: 8px; box-sizing: border-box;
+            border: 1px solid var(--border); border-radius: 4px; font-size: 0.9em;
+        }
+        .btn {
+            padding: 8px 16px; border-radius: 6px; border: none;
+            cursor: pointer; font-weight: bold; font-size: 0.9em;
+            display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-secondary { background: #64748b; color: white; }
+
+        /* メンバー・人員関連 */
+        .member-badge {
+            background: var(--primary-light); border: 1px solid #bfdbfe;
+            padding: 8px 12px; margin: 6px 0; border-radius: 6px;
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; transition: background 0.2s;
+        }
+        .member-badge:hover { background: #dbeafe; }
+        .remove-btn {
+            background: none; border: none; color: var(--danger); cursor: pointer; font-weight: bold;
+        }
+
+        /* 役割グリッド */
+        .role-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px;
+        }
+        .role-card {
+            background: white; border: 1px solid var(--border); border-radius: 8px;
+            padding: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); cursor: pointer;
+            position: relative; transition: all 0.2s;
+        }
+        .role-header {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 10px;
+        }
+        .role-title { font-weight: bold; font-size: 1.05em; }
+        .priority-badge { font-size: 0.75em; background: #e2e8f0; padding: 2px 6px; border-radius: 4px; }
+        
+        .status-badge {
+            font-size: 0.8em; font-weight: bold; padding: 3px 6px; border-radius: 4px; margin-top: 5px; display: inline-block;
+        }
+        .status-ok { background: #dcfce7; color: var(--success); }
+        .status-over { background: #fee2e2; color: var(--danger); }
+        .status-under { background: #fef9c3; color: #a16207; }
+
+        .role-slots {
+            min-height: 60px; background: #f8fafc; border: 1px dashed var(--border);
+            border-radius: 6px; padding: 8px; margin-top: 10px;
+        }
+        .role-detail-text {
+            font-size: 0.8em; color: #64748b; margin-top: 8px; white-space: pre-wrap;
+            background: #f8fafc; padding: 6px; border-radius: 4px; border-left: 3px solid #cbd5e1;
+        }
+
+        /* ─── モーダル（プレビュー画面） ─── */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-window {
+            background: white; width: 90%; max-width: 950px; max-height: 85vh;
+            border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        .modal-header {
+            background: var(--dark); color: white; padding: 15px 20px;
+            display: flex; justify-content: space-between; align-items: center; border-radius: 12px 12px 0 0;
+        }
+        .modal-body { padding: 20px; overflow-y: auto; flex: 1; background: #f1f5f9; }
+        .modal-footer { padding: 15px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+        /* ─── 共有用プレビュー（エクスポート画像）専用のスタイルリセット ─── */
+        .viewer-mode {
+            padding: 35px !important; background-color: #f8fafc !important; box-sizing: border-box; border-radius: 4px;
+        }
+        .viewer-mode .role-card {
+            background-color: white !important; border-color: var(--border) !important; box-shadow: none !important; cursor: default !important;
+        }
+        /* 共有時に不要な要素を完全に非表示化 */
+        .viewer-mode .remove-btn,
+        .viewer-mode .status-badge,
+        .viewer-mode .priority-badge,
+        .viewer-mode .role-limit-hint {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-top">
+            <h2 style="margin:0; font-size:1.2em;">動的役割・シフトアサインシステム（完成版）</h2>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-secondary" onclick="exportJSON()">💾 全データ書き出し(JSON)</button>
+                <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">📂 読み込み</button>
+                <input type="file" id="importFile" style="display:none;" onchange="importJSON(event)">
+                <button class="btn btn-success" onclick="openViewer()">🔍 役割表を確認（共有）</button>
+            </div>
+        </div>
+        <div class="tab-container" id="tab-bar"></div>
+    </header>
+
+    <div class="container">
+        <div class="sidebar">
+            <div class="config-section" style="background: white;">
+                <h3 style="margin-top:0; font-size:1em; border-bottom:2px solid var(--primary); padding-bottom:5px;">📋 現在の表の設定</h3>
+                <div class="form-group">
+                    <label>表の名称</label>
+                    <input type="text" id="tableNameInput" oninput="updateTableName()">
+                </div>
+                <div class="form-group">
+                    <label>表示モード</label>
+                    <select id="tableModeInput" onchange="updateTableMode()">
+                        <option value="役割表モード">役割表モード</option>
+                        <option value="シフト表モード">シフト表モード</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 5px; margin-top: 10px;">
+                    <button class="btn btn-secondary" style="font-size:0.8em; padding:5px 10px;" onclick="duplicateCurrentTable()">📥 表を複製</button>
+                    <button class="btn btn-danger" style="font-size:0.8em; padding:5px 10px;" onclick="deleteCurrentTable()">❌ 表を削除</button>
+                </div>
+            </div>
+
+            <div>
+                <h3 style="margin:0 0 10px 0; font-size:1em;">👥 この表の名簿メンバー (<span id="unassigned-count">0</span>)</h3>
+                <div style="display: flex; gap: 5px; margin-bottom: 10px;">
+                    <input type="text" id="newMemberName" placeholder="氏名を入力">
+                    <button class="btn btn-primary" style="padding:4px 12px;" onclick="addMember()">追加</button>
+                </div>
+                <p style="font-size: 0.75em; color: #64748b; margin: 0 0 10px 0;">※名簿は表ごとに独立しています。名前クリックで選択中の枠に配置。</p>
+                <div id="unassigned-list"></div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2 id="current-table-title" style="margin:0; font-size:1.4em;">-</h2>
+                <div id="current-table-mode-display" style="font-size:0.9em; background:#e2e8f0; padding:4px 10px; border-radius:20px; font-weight:bold; color:var(--dark);"></div>
+            </div>
+
+            <div class="config-section" id="config-editor-area">
+                <span style="font-weight: bold; font-size:0.9em;">🛠️ 枠設定の変更</span>（選択中: <span id="selected-role-name" style="color:var(--primary); font-weight: bold;">-</span>）
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px;">
+                    <div>
+                        <label>枠名・時間</label>
+                        <input type="text" id="edit-name" oninput="saveRoleConfig()">
+                    </div>
+                    <div>
+                        <label>定員人数</label>
+                        <input type="number" id="edit-limit" min="1" onchange="saveRoleConfig()">
+                    </div>
+                    <div>
+                        <label>最低人数</label>
+                        <input type="number" id="edit-min" min="0" onchange="saveRoleConfig()">
+                    </div>
+                    <div>
+                        <label>優先度</label>
+                        <select id="edit-priority" onchange="saveRoleConfig()">
+                            <option value="高">高</option>
+                            <option value="中">中</option>
+                            <option value="低">低</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="margin-top:10px;">
+                    <label>役割の詳細（業務指示・メモ・時間詳細など）※任意</label>
+                    <textarea id="edit-detail" rows="2" placeholder="この役割の具体的な仕事内容や、時間枠の補足を記入できます" oninput="saveRoleConfig()"></textarea>
+                </div>
+                <div style="margin-top:10px; display:flex; justify-content:space-between;">
+                    <button class="btn btn-primary" style="background:#0284c7; padding:4px 12px; font-size:0.8em;" onclick="addNewRoleSlot()">➕ 新しい役割枠を追加</button>
+                    <button class="btn btn-danger" style="padding:4px 12px; font-size:0.8em;" onclick="deleteCurrentRoleSlot()">🗑️ この役割枠を削除</button>
+                </div>
+            </div>
+
+            <div class="role-grid" id="role-grid"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="viewerModal">
+        <div class="modal-window">
+            <div class="modal-header">
+                <h3 style="margin:0; font-size:1.1em;">👁️ 共有用画像プレビュー（不要な設定・マークを自動排除済）</h3>
+                <button class="remove-btn" style="color:white; font-size:1.4em;" onclick="closeViewer()">×</button>
+            </div>
+            <div class="modal-body">
+                <div id="viewer-capture-area" class="viewer-mode">
+                    <div style="display:flex; justify-content:space-between; align-items:baseline; border-bottom:3px solid var(--primary); padding-bottom:10px; margin-bottom:20px;">
+                        <h2 id="view-title" style="margin:0; color:var(--primary);"></h2>
+                        <span id="view-date" style="font-size:0.95em; font-weight:bold; color:#475569;"></span>
+                    </div>
+                    <div class="role-grid" id="view-grid"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeViewer()">閉じて編集に戻る</button>
+                <button class="btn btn-success" onclick="downloadImage()">📸 画像ファイルとして保存</button>
+                <button class="btn btn-primary" onclick="copyImageToClipboard()">📋 クリップボードにコピー</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // アプリケーション全体のデータ構造（各テーブルが独自の名簿と役割を保持）
+        let appState = {
+            activeTableId: "t1",
+            tables: [
+                {
+                    id: "t1",
+                    name: "2026年7月平日通常シフト",
+                    mode: "役割表モード",
+                    currentRoleId: "r1",
+                    members: [
+                        { id: 1, name: "佐藤 太郎", roleId: null },
+                        { id: 2, name: "鈴木 一郎", roleId: null },
+                        { id: 3, name: "高橋 花子", roleId: "r1" },
+                        { id: 4, name: "田中 次郎", roleId: "r2" },
+                        { id: 5, name: "伊藤 順子", roleId: null }
+                    ],
+                    roles: [
+                        { id: "r1", name: "リーダー", limit: 1, min: 1, priority: "高", detail: "全体の進行管理、朝礼の主導を行います。" },
+                        { id: "r2", name: "フロント受付", limit: 2, min: 1, priority: "中", detail: "金銭授受および来客の一時対応担当。" },
+                        { id: "r3", name: "キッチンサポート", limit: 3, min: 0, priority: "低", detail: "備品の補充と清掃を随時おこなってください。" }
+                    ]
+                }
+            ]
+        };
+
+        // ローカルストレージからの復元
+        if(localStorage.getItem('dynamic_assign_system_v3')){
+            try {
+                appState = JSON.parse(localStorage.getItem('dynamic_assign_system_v3'));
+            } catch(e) { console.error("データ復元失敗", e); }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('dynamic_assign_system_v3', JSON.stringify(appState));
+        }
+
+        function getCurrentTable() {
+            return appState.tables.find(t => t.id === appState.activeTableId) || appState.tables[0];
+        }
+
+        /* ─── タブ・表の管理機能 ─── */
+        function renderTabs() {
+            const tabBar = document.getElementById('tab-bar');
+            tabBar.innerHTML = '';
+            appState.tables.forEach(table => {
+                const btn = document.createElement('button');
+                btn.className = `tab ${table.id === appState.activeTableId ? 'active' : ''}`;
+                btn.innerText = table.name;
+                btn.onclick = () => {
+                    appState.activeTableId = table.id;
+                    saveToStorage();
+                    render();
+                };
+                tabBar.appendChild(btn);
+            });
+
+            const addBtn = document.createElement('button');
+            addBtn.className = 'add-tab-btn';
+            addBtn.innerText = '＋ 新しい表を追加';
+            addBtn.onclick = () => {
+                const newId = 't_' + Date.now();
+                appState.tables.push({
+                    id: newId,
+                    name: "新しく作った表",
+                    mode: "役割表モード",
+                    currentRoleId: "rn1",
+                    members: [
+                        { id: 1, name: "新規スタッフA", roleId: null }
+                    ],
+                    roles: [
+                        { id: "rn1", name: "新規役割枠", limit: 2, min: 1, priority: "中", detail: "" }
+                    ]
+                });
+                appState.activeTableId = newId;
+                saveToStorage();
+                render();
+            };
+            tabBar.appendChild(addBtn);
+        }
+
+        function updateTableName() {
+            const table = getCurrentTable();
+            table.name = document.getElementById('tableNameInput').value || "名称未設定";
+            document.getElementById('current-table-title').innerText = table.name;
+            renderTabs();
+            saveToStorage();
+        }
+
+        function updateTableMode() {
+            const table = getCurrentTable();
+            table.mode = document.getElementById('tableModeInput').value;
+            document.getElementById('current-table-mode-display').innerText = table.mode;
+            saveToStorage();
+        }
+
+        function duplicateCurrentTable() {
+            const table = getCurrentTable();
+            const clone = JSON.parse(JSON.stringify(table));
+            clone.id = 't_' + Date.now();
+            clone.name = table.name + " (コピー)";
+            appState.tables.push(clone);
+            appState.activeTableId = clone.id;
+            saveToStorage();
+            render();
+        }
+
+        function deleteCurrentTable() {
+            if(appState.tables.length <= 1) {
+                alert("これ以上表を削除できません。最低1つの表が必要です。");
+                return;
+            }
+            if(!confirm("この表（名簿およびアサイン状態）を完全に削除しますか？")) return;
+            
+            const index = appState.tables.findIndex(t => t.id === appState.activeTableId);
+            appState.tables.splice(index, 1);
+            appState.activeTableId = appState.tables[0].id;
+            saveToStorage();
+            render();
+        }
+
+        /* ─── メンバー名簿管理 ─── */
+        function addMember() {
+            const table = getCurrentTable();
+            const input = document.getElementById('newMemberName');
+            const name = input.value.trim();
+            if(!name) return;
+            const newId = table.members.length ? Math.max(...table.members.map(m=>m.id)) + 1 : 1;
+            table.members.push({ id: newId, name: name, roleId: null });
+            input.value = '';
+            saveToStorage();
+            render();
+        }
+
+        function removeMember(memberId) {
+            const table = getCurrentTable();
+            table.members = table.members.filter(m => m.id !== memberId);
+            saveToStorage();
+            render();
+        }
+
+        /* ─── 役割枠（スロット）管理 ─── */
+        function addNewRoleSlot() {
+            const table = getCurrentTable();
+            const newId = 'r_' + Date.now();
+            table.roles.push({
+                id: newId, name: "新役割", limit: 1, min: 0, priority: "中", detail: ""
+            });
+            table.currentRoleId = newId;
+            saveToStorage();
+            render();
+        }
+
+        function deleteCurrentRoleSlot() {
+            const table = getCurrentTable();
+            if(table.roles.length <= 1) {
+                alert("最低1つの役割枠が必要です。");
+                return;
+            }
+            table.roles = table.roles.filter(r => r.id !== table.currentRoleId);
+            // 所属していた人のアサインを解除
+            table.members.forEach(m => { if(m.roleId === table.currentRoleId) m.roleId = null; });
+            table.currentRoleId = table.roles[0].id;
+            saveToStorage();
+            render();
+        }
+
+        function selectRole(roleId) {
+            const table = getCurrentTable();
+            table.currentRoleId = roleId;
+            renderConfigEditor();
+            render();
+        }
+
+        function saveRoleConfig() {
+            const table = getCurrentTable();
+            const role = table.roles.find(r => r.id === table.currentRoleId);
+            if(!role) return;
+
+            role.name = document.getElementById('edit-name').value || "未設定";
+            role.limit = parseInt(document.getElementById('edit-limit').value) || 1;
+            role.min = parseInt(document.getElementById('edit-min').value) || 0;
+            role.priority = document.getElementById('edit-priority').value;
+            role.detail = document.getElementById('edit-detail').value;
+
+            document.getElementById('selected-role-name').innerText = role.name;
+            saveToStorage();
+            
+            // 役割カードの中身だけをサクッと部分更新するために再描画
+            const currentScroll = document.querySelector('.main-content').scrollTop;
+            renderRoleGrid();
+            document.querySelector('.main-content').scrollTop = currentScroll;
+        }
+
+        function toggleAssign(memberId) {
+            const table = getCurrentTable();
+            const member = table.members.find(m => m.id === memberId);
+            if(!member) return;
+
+            if(member.roleId === null) {
+                member.roleId = table.currentRoleId;
+            } else {
+                member.roleId = null;
+            }
+            saveToStorage();
+            render();
+        }
+
+        /* ─── 画面描画（レンダリング）ロジック ─── */
+        function renderConfigEditor() {
+            const table = getCurrentTable();
+            const role = table.roles.find(r => r.id === table.currentRoleId);
+            if(!role) {
+                document.getElementById('config-editor-area').style.opacity = '0.5';
+                return;
+            }
+            document.getElementById('config-editor-area').style.opacity = '1';
+            document.getElementById('selected-role-name').innerText = role.name;
+            document.getElementById('edit-name').value = role.name;
+            document.getElementById('edit-limit').value = role.limit;
+            document.getElementById('edit-min').value = role.min;
+            document.getElementById('edit-priority').value = role.priority;
+            document.getElementById('edit-detail').value = role.detail || "";
+        }
+
+        function renderRoleGrid() {
+            const table = getCurrentTable();
+            const grid = document.getElementById('role-grid');
+            grid.innerHTML = '';
+
+            table.roles.forEach(role => {
+                const assigned = table.members.filter(m => m.roleId === role.id);
+                const count = assigned.length;
+
+                let statusText = "OK";
+                let statusClass = "status-ok";
+                if(count > role.limit) {
+                    statusText = `定員オーバー (+${count - role.limit})`;
+                    statusClass = "status-over";
+                } else if(count < role.min) {
+                    statusText = `人数不足 (最低 ${role.min})`;
+                    statusClass = "status-under";
+                }
+
+                const card = document.createElement('div');
+                card.className = 'role-card';
+                if(table.currentRoleId === role.id) {
+                    card.style.borderColor = 'var(--primary)';
+                    card.style.background = '#f0fdf4';
+                }
+                card.onclick = () => selectRole(role.id);
+
+                let slotsHtml = '';
+                assigned.forEach(m => {
+                    slotsHtml += `
+                    <div class="member-badge" style="background:white; margin:4px 0;" onclick="event.stopPropagation(); toggleAssign(${m.id})">
+                        <span>${m.name}</span>
+                        <span class="remove-btn">❌</span>
+                    </div>`;
+                });
+
+                card.innerHTML = `
+                    <div class="role-header">
+                        <div>
+                            <div class="role-title">${role.name}</div>
+                            <span class="status-badge ${statusClass}">${statusText}</span>
+                        </div>
+                        <span class="priority-badge">優先度:${role.priority}</span>
+                    </div>
+                    <div class="role-limit-hint" style="font-size:0.8em; color:#64748b;">目安: 最低${role.min}人 / 定員${role.limit}人 (現在:${count}人)</div>
+                    <div class="role-slots">${slotsHtml || '<span style="color:#aaa; font-size:0.85em;">空き枠</span>'}</div>
+                    ${role.detail ? `<div class="role-detail-text">${role.detail}</div>` : ''}
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function render() {
+            const table = getCurrentTable();
+
+            // ヘッダー・基本設定の同期
+            document.getElementById('current-table-title').innerText = table.name;
+            document.getElementById('current-table-mode-display').innerText = table.mode;
+            document.getElementById('tableNameInput').value = table.name;
+            document.getElementById('tableModeInput').value = table.mode;
+
+            renderTabs();
+            renderConfigEditor();
+
+            // 未割り当てリストの描画
+            const unassignedList = document.getElementById('unassigned-list');
+            unassignedList.innerHTML = '';
+            const unassigned = table.members.filter(m => m.roleId === null);
+            document.getElementById('unassigned-count').innerText = unassigned.length;
+
+            table.members.forEach(m => {
+                if(m.roleId !== null) return; // アサイン済みの人はここには出さない
+                const div = document.createElement('div');
+                div.className = 'member-badge';
+                div.innerHTML = `<span>${m.name}</span> <button class="remove-btn" onclick="event.stopPropagation(); removeMember(${m.id})">🗑️</button>`;
+                div.onclick = () => toggleAssign(m.id);
+                unassignedList.appendChild(div);
+            });
+
+            // 役割カード一覧の描画
+            renderRoleGrid();
+        }
+
+        /* ─── ビューアー（プレビュー画面）の表示 ─── */
+        function openViewer() {
+            const table = getCurrentTable();
+            document.getElementById('view-title').innerText = table.name;
+            
+            // 出力日時は「日付のみ」に修正 (YYYY/MM/DD)
+            const today = new Date();
+            document.getElementById('view-date').innerText = `出力日: ${today.getFullYear()}/${String(today.getMonth()+1).padStart(2,'0')}/${String(today.getDate()).padStart(2,'0')}`;
+
+            // 右側の役割カードグリッドをそのまま複製してプレビューエリアに移植
+            const viewGrid = document.getElementById('view-grid');
+            viewGrid.innerHTML = '';
+            const cloneGrid = document.getElementById('role-grid').cloneNode(true);
+            
+            // 複製した枠から、編集用の緑背景やクリックイベントを完全に排除するクリーンアップ
+            const cards = cloneGrid.querySelectorAll('.role-card');
+            cards.forEach(card => {
+                card.style.background = 'white';
+                card.style.borderColor = 'var(--border)';
+                card.onclick = null;
+            });
+
+            viewGrid.appendChild(cloneGrid);
+            document.getElementById('viewerModal').style.display = 'flex';
+        }
+
+        function closeViewer() {
+            document.getElementById('viewerModal').style.display = 'none';
+        }
+
+        /* ─── 画像保存 ＆ コピー機能 ─── */
+        function downloadImage() {
+            const target = document.getElementById('viewer-capture-area');
+            const table = getCurrentTable();
+            html2canvas(target, { scale: 2 }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `${table.name}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+
+        function copyImageToClipboard() {
+            const target = document.getElementById('viewer-capture-area');
+            html2canvas(target, { scale: 2 }).then(canvas => {
+                canvas.toBlob(blob => {
+                    const item = new ClipboardItem({ "image/png": blob });
+                    navigator.clipboard.write([item]).then(() => {
+                        alert("共有用画像をクリップボードにコピーしました！LINEやSlackにそのまま貼り付け(Ctrl+V)できます。");
+                    }).catch(err => {
+                        alert("お使いのブラウザのセキュリティ制限により直接コピーできませんでした。保存ボタンをご利用ください。");
+                    });
+                });
+            });
+        }
+
+        /* ─── 外部ファイル入出力 (JSON) ─── */
+        function exportJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
+            const dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", `シフト役割全データ_${new Date().toISOString().slice(0,10)}.json`);
+            dlAnchor.click();
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if(imported.activeTableId && imported.tables) {
+                        appState = imported;
+                        saveToStorage();
+                        render();
+                        alert("全データを正常にインポートしました！");
+                    } else {
+                        alert("ファイルの形式が正しくありません。");
+                    }
+                } catch (err) {
+                    alert("ファイルの読み込み中にエラーが発生しました。");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // 起動処理
+        const startTable = getCurrentTable();
+        render();
+        if(startTable && startTable.roles.length > 0) {
+            selectRole(startTable.roles[0].id);
+        }
+    </script>
+</body>
+</html>
