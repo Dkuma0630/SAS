@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>動的役割・シフトアサインシステム（完成版）</title>
+    <title>動的役割・シフトアサインシステム</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
         :root {
@@ -171,12 +171,12 @@
 
     <header>
         <div class="header-top">
-            <h2 style="margin:0; font-size:1.2em;">動的役割・シフトアサインシステム（完成版）</h2>
+            <h2 style="margin:0; font-size:1.2em;">動的役割・シフトアサインシステム</h2>
             <div style="display: flex; gap: 10px;">
                 <button class="btn btn-secondary" onclick="exportJSON()">💾 全データ書き出し(JSON)</button>
                 <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">📂 読み込み</button>
                 <input type="file" id="importFile" style="display:none;" onchange="importJSON(event)">
-                <button class="btn btn-success" onclick="openViewer()">🔍 役割表を確認（共有）</button>
+                <button class="btn btn-success" onclick="openViewer()">役割表を確認（共有）</button>
             </div>
         </div>
         <div class="tab-container" id="tab-bar"></div>
@@ -288,7 +288,7 @@
             tables: [
                 {
                     id: "t1",
-                    name: "2026年7月平日通常シフト",
+                    name: "2026年7月平日通常シフト[templet]",
                     mode: "役割表モード",
                     currentRoleId: "r1",
                     members: [
@@ -345,11 +345,11 @@
                 const newId = 't_' + Date.now();
                 appState.tables.push({
                     id: newId,
-                    name: "新しく作った表",
+                    name: "NewSheet",
                     mode: "役割表モード",
                     currentRoleId: "rn1",
                     members: [
-                        { id: 1, name: "新規スタッフA", roleId: null }
+                        { id: 1, name: "templet", roleId: null }
                     ],
                     roles: [
                         { id: "rn1", name: "新規役割枠", limit: 2, min: 1, priority: "中", detail: "" }
