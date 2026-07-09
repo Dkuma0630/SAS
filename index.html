@@ -141,7 +141,7 @@
             background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000;
         }
         .modal-window {
-            background: white; width: 90%; max-width: 950px; max-height: 85vh;
+            background: white; width: 95%; max-width: 1000px; max-height: 90vh;
             border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
         }
         .modal-header {
@@ -151,19 +151,36 @@
         .modal-body { padding: 20px; overflow-y: auto; flex: 1; background: #f1f5f9; }
         .modal-footer { padding: 15px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
 
-        /* ─── 共有用プレビュー（エクスポート画像）専用のスタイルリセット ─── */
+        /* ─── 共有用プレビュー専用スタイルリセット ─── */
         .viewer-mode {
-            padding: 35px !important; background-color: #f8fafc !important; box-sizing: border-box; border-radius: 4px;
+            padding: 35px !important; background-color: white !important; box-sizing: border-box; border-radius: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);
         }
-        .viewer-mode .role-card {
-            background-color: white !important; border-color: var(--border) !important; box-shadow: none !important; cursor: default !important;
+        
+        /* シフト表モード専用：タイムラインテーブル */
+        .timeline-table {
+            width: 100%; border-collapse: collapse; margin-top: 10px; background: white;
         }
-        /* 共有時に不要な要素を完全に非表示化 */
-        .viewer-mode .remove-btn,
-        .viewer-mode .status-badge,
-        .viewer-mode .priority-badge,
-        .viewer-mode .role-limit-hint {
-            display: none !important;
+        .timeline-table th, .timeline-table td {
+            border: 1px solid #cbd5e1; padding: 12px 15px; text-align: left;
+        }
+        .timeline-table th {
+            background-color: #f1f5f9; color: var(--dark); font-weight: bold; width: 25%;
+        }
+        .timeline-row-title {
+            font-weight: bold; color: var(--primary); font-size: 1.05em;
+        }
+        .timeline-member-container {
+            display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+        }
+        .timeline-member-tag {
+            background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
+            padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9em;
+        }
+        .timeline-empty-text {
+            color: #94a3b8; font-style: italic; font-size: 0.9em;
+        }
+        .timeline-detail-box {
+            font-size: 0.8em; color: #64748b; margin-top: 4px; display: block; line-height: 1.4;
         }
     </style>
 </head>
@@ -176,7 +193,7 @@
                 <button class="btn btn-secondary" onclick="exportJSON()">💾 全データ書き出し(JSON)</button>
                 <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">📂 読み込み</button>
                 <input type="file" id="importFile" style="display:none;" onchange="importJSON(event)">
-                <button class="btn btn-success" onclick="openViewer()">役割表を確認（共有）</button>
+                <button class="btn btn-success" onclick="openViewer()">🔍 役割表を確認（エクスポート）</button>
             </div>
         </div>
         <div class="tab-container" id="tab-bar"></div>
@@ -209,7 +226,7 @@
                     <input type="text" id="newMemberName" placeholder="氏名を入力">
                     <button class="btn btn-primary" style="padding:4px 12px;" onclick="addMember()">追加</button>
                 </div>
-                <p style="font-size: 0.75em; color: #64748b; margin: 0 0 10px 0;">※名簿は表ごとに独立しています。名前クリックで選択中の枠に配置。</p>
+                <p style="font-size: 0.75em; color: #64748b; margin: 0 0 10px 0;">※名簿は独立しています。名前クリックで選択枠にアサイン。</p>
                 <div id="unassigned-list"></div>
             </div>
         </div>
@@ -245,12 +262,12 @@
                     </div>
                 </div>
                 <div style="margin-top:10px;">
-                    <label>役割の詳細（業務指示・メモ・時間詳細など）※任意</label>
-                    <textarea id="edit-detail" rows="2" placeholder="この役割の具体的な仕事内容や、時間枠の補足を記入できます" oninput="saveRoleConfig()"></textarea>
+                    <label>詳細（役割名・業務指示・メモ・時間詳細など）</label>
+                    <textarea id="edit-detail" rows="2" placeholder="具体的な指示やスケジュールを記入できます" oninput="saveRoleConfig()"></textarea>
                 </div>
                 <div style="margin-top:10px; display:flex; justify-content:space-between;">
-                    <button class="btn btn-primary" style="background:#0284c7; padding:4px 12px; font-size:0.8em;" onclick="addNewRoleSlot()">➕ 新しい役割枠を追加</button>
-                    <button class="btn btn-danger" style="padding:4px 12px; font-size:0.8em;" onclick="deleteCurrentRoleSlot()">🗑️ この役割枠を削除</button>
+                    <button class="btn btn-primary" style="background:#0284c7; padding:4px 12px; font-size:0.8em;" onclick="addNewRoleSlot()">➕ 新しい枠を追加</button>
+                    <button class="btn btn-danger" style="padding:4px 12px; font-size:0.8em;" onclick="deleteCurrentRoleSlot()">🗑️ この枠を削除</button>
                 </div>
             </div>
 
@@ -261,7 +278,7 @@
     <div class="modal-overlay" id="viewerModal">
         <div class="modal-window">
             <div class="modal-header">
-                <h3 style="margin:0; font-size:1.1em;">👁️ 共有用画像プレビュー（不要な設定・マークを自動排除済）</h3>
+                <h3 style="margin:0; font-size:1.1em;">👁️ 共有用画像プレビュー</h3>
                 <button class="remove-btn" style="color:white; font-size:1.4em;" onclick="closeViewer()">×</button>
             </div>
             <div class="modal-body">
@@ -270,7 +287,7 @@
                         <h2 id="view-title" style="margin:0; color:var(--primary);"></h2>
                         <span id="view-date" style="font-size:0.95em; font-weight:bold; color:#475569;"></span>
                     </div>
-                    <div class="role-grid" id="view-grid"></div>
+                    <div id="view-dynamic-content"></div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -282,275 +299,176 @@
     </div>
 
     <script>
-        // アプリケーション全体のデータ構造（各テーブルが独自の名簿と役割を保持）
         let appState = {
             activeTableId: "t1",
             tables: [
                 {
                     id: "t1",
-                    name: "2026年7月平日通常シフト[templet]",
-                    mode: "役割表モード",
+                    name: "2026年7月平日通常シフト［Template］",
+                    mode: "シフト表モード",
                     currentRoleId: "r1",
                     members: [
-                        { id: 1, name: "佐藤 太郎", roleId: null },
-                        { id: 2, name: "鈴木 一郎", roleId: null },
+                        { id: 1, name: "佐藤 太郎", roleId: "r1" },
+                        { id: 2, name: "鈴木 一郎", roleId: "r2" },
                         { id: 3, name: "高橋 花子", roleId: "r1" },
-                        { id: 4, name: "田中 次郎", roleId: "r2" },
-                        { id: 5, name: "伊藤 順子", roleId: null }
+                        { id: 4, name: "田中 次郎", roleId: "r3" },
+                        { id: 5, name: "伊藤 順子", roleId: "r2" }
                     ],
                     roles: [
-                        { id: "r1", name: "リーダー", limit: 1, min: 1, priority: "高", detail: "全体の進行管理、朝礼の主導を行います。" },
-                        { id: "r2", name: "フロント受付", limit: 2, min: 1, priority: "中", detail: "金銭授受および来客の一時対応担当。" },
-                        { id: "r3", name: "キッチンサポート", limit: 3, min: 0, priority: "低", detail: "備品の補充と清掃を随時おこなってください。" }
+                        { id: "r1", name: "09:00 〜 13:00 (早番)", limit: 2, min: 1, priority: "高", detail: "開店準備、朝礼の主導、午前受付対応" },
+                        { id: "r2", name: "13:00 〜 17:00 (中番)", limit: 2, min: 1, priority: "中", detail: "午後受付および定期在庫チェックの実施" },
+                        { id: "r3", name: "17:00 〜 21:00 (遅番)", limit: 2, min: 1, priority: "低", detail: "締め作業、レジ集計、施錠と報告書の作成" }
                     ]
                 }
             ]
         };
 
-        // ローカルストレージからの復元
-        if(localStorage.getItem('dynamic_assign_system_v3')){
-            try {
-                appState = JSON.parse(localStorage.getItem('dynamic_assign_system_v3'));
-            } catch(e) { console.error("データ復元失敗", e); }
+        if(localStorage.getItem('dynamic_assign_system_v5')){
+            try { appState = JSON.parse(localStorage.getItem('dynamic_assign_system_v5')); } catch(e) { console.error(e); }
         }
 
-        function saveToStorage() {
-            localStorage.setItem('dynamic_assign_system_v3', JSON.stringify(appState));
+        function saveToStorage() { localStorage.setItem('dynamic_assign_system_v5', JSON.stringify(appState)); }
+        function getCurrentTable() { return appState.tables.find(t => t.id === appState.activeTableId) || appState.tables[0]; }
+
+        // モードに合わせて役割・シフト枠を並び替える関数
+        function getSortedRoles(roles, mode) {
+            const rolesCopy = [...roles];
+            if (mode === "シフト表モード") {
+                // シフト表：枠名の先頭文字列（時間）順に並び替え
+                return rolesCopy.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+            } else {
+                // 役割表：優先度（高 -> 中 -> 低）の順に並び替え
+                const priorityWeight = { "高": 1, "中": 2, "低": 3 };
+                return rolesCopy.sort((a, b) => (priorityWeight[a.priority] || 99) - (priorityWeight[b.priority] || 99));
+            }
         }
 
-        function getCurrentTable() {
-            return appState.tables.find(t => t.id === appState.activeTableId) || appState.tables[0];
-        }
-
-        /* ─── タブ・表の管理機能 ─── */
         function renderTabs() {
-            const tabBar = document.getElementById('tab-bar');
-            tabBar.innerHTML = '';
+            const tabBar = document.getElementById('tab-bar'); tabBar.innerHTML = '';
             appState.tables.forEach(table => {
                 const btn = document.createElement('button');
                 btn.className = `tab ${table.id === appState.activeTableId ? 'active' : ''}`;
                 btn.innerText = table.name;
-                btn.onclick = () => {
-                    appState.activeTableId = table.id;
-                    saveToStorage();
-                    render();
-                };
+                btn.onclick = () => { appState.activeTableId = table.id; saveToStorage(); render(); };
                 tabBar.appendChild(btn);
             });
-
             const addBtn = document.createElement('button');
-            addBtn.className = 'add-tab-btn';
-            addBtn.innerText = '＋ 新しい表を追加';
+            addBtn.className = 'add-tab-btn'; addBtn.innerText = '＋ 新しい表を追加';
             addBtn.onclick = () => {
                 const newId = 't_' + Date.now();
                 appState.tables.push({
-                    id: newId,
-                    name: "NewSheet",
-                    mode: "役割表モード",
-                    currentRoleId: "rn1",
-                    members: [
-                        { id: 1, name: "templet", roleId: null }
-                    ],
-                    roles: [
-                        { id: "rn1", name: "新規役割枠", limit: 2, min: 1, priority: "中", detail: "" }
-                    ]
+                    id: newId, name: "NewSheet", mode: "シフト表モード", currentRoleId: "rn1",
+                    members: [{ id: 1, name: "仮枠", roleId: null }],
+                    roles: [{ id: "rn1", name: "09:00 新枠", limit: 2, min: 1, priority: "中", detail: "" }]
                 });
-                appState.activeTableId = newId;
-                saveToStorage();
-                render();
+                appState.activeTableId = newId; saveToStorage(); render();
             };
             tabBar.appendChild(addBtn);
         }
 
         function updateTableName() {
-            const table = getCurrentTable();
-            table.name = document.getElementById('tableNameInput').value || "名称未設定";
-            document.getElementById('current-table-title').innerText = table.name;
-            renderTabs();
-            saveToStorage();
+            const table = getCurrentTable(); table.name = document.getElementById('tableNameInput').value || "名称未設定";
+            document.getElementById('current-table-title').innerText = table.name; renderTabs(); saveToStorage();
         }
 
         function updateTableMode() {
-            const table = getCurrentTable();
-            table.mode = document.getElementById('tableModeInput').value;
-            document.getElementById('current-table-mode-display').innerText = table.mode;
-            saveToStorage();
+            const table = getCurrentTable(); table.mode = document.getElementById('tableModeInput').value;
+            document.getElementById('current-table-mode-display').innerText = table.mode; saveToStorage(); render();
         }
 
         function duplicateCurrentTable() {
-            const table = getCurrentTable();
-            const clone = JSON.parse(JSON.stringify(table));
-            clone.id = 't_' + Date.now();
-            clone.name = table.name + " (コピー)";
-            appState.tables.push(clone);
-            appState.activeTableId = clone.id;
-            saveToStorage();
-            render();
+            const table = getCurrentTable(); const clone = JSON.parse(JSON.stringify(table));
+            clone.id = 't_' + Date.now(); clone.name = table.name + " (コピー)";
+            appState.tables.push(clone); appState.activeTableId = clone.id; saveToStorage(); render();
         }
 
         function deleteCurrentTable() {
-            if(appState.tables.length <= 1) {
-                alert("これ以上表を削除できません。最低1つの表が必要です。");
-                return;
-            }
-            if(!confirm("この表（名簿およびアサイン状態）を完全に削除しますか？")) return;
-            
+            if(appState.tables.length <= 1) { alert("最低1つの表が必要です。"); return; }
+            if(!confirm("この表を完全に削除しますか？")) return;
             const index = appState.tables.findIndex(t => t.id === appState.activeTableId);
-            appState.tables.splice(index, 1);
-            appState.activeTableId = appState.tables[0].id;
-            saveToStorage();
-            render();
+            appState.tables.splice(index, 1); appState.activeTableId = appState.tables[0].id; saveToStorage(); render();
         }
 
-        /* ─── メンバー名簿管理 ─── */
         function addMember() {
-            const table = getCurrentTable();
-            const input = document.getElementById('newMemberName');
-            const name = input.value.trim();
+            const table = getCurrentTable(); const input = document.getElementById('newMemberName'); const name = input.value.trim();
             if(!name) return;
             const newId = table.members.length ? Math.max(...table.members.map(m=>m.id)) + 1 : 1;
-            table.members.push({ id: newId, name: name, roleId: null });
-            input.value = '';
-            saveToStorage();
-            render();
+            table.members.push({ id: newId, name: name, roleId: null }); input.value = ''; saveToStorage(); render();
         }
 
         function removeMember(memberId) {
-            const table = getCurrentTable();
-            table.members = table.members.filter(m => m.id !== memberId);
-            saveToStorage();
-            render();
+            const table = getCurrentTable(); table.members = table.members.filter(m => m.id !== memberId); saveToStorage(); render();
         }
 
-        /* ─── 役割枠（スロット）管理 ─── */
         function addNewRoleSlot() {
-            const table = getCurrentTable();
-            const newId = 'r_' + Date.now();
-            table.roles.push({
-                id: newId, name: "新役割", limit: 1, min: 0, priority: "中", detail: ""
-            });
-            table.currentRoleId = newId;
-            saveToStorage();
-            render();
+            const table = getCurrentTable(); const newId = 'r_' + Date.now();
+            table.roles.push({ id: newId, name: "12:00 追加の枠", limit: 1, min: 0, priority: "中", detail: "" });
+            table.currentRoleId = newId; saveToStorage(); render();
         }
 
         function deleteCurrentRoleSlot() {
-            const table = getCurrentTable();
-            if(table.roles.length <= 1) {
-                alert("最低1つの役割枠が必要です。");
-                return;
-            }
+            const table = getCurrentTable(); if(table.roles.length <= 1) { alert("最低1つの枠が必要です。"); return; }
             table.roles = table.roles.filter(r => r.id !== table.currentRoleId);
-            // 所属していた人のアサインを解除
             table.members.forEach(m => { if(m.roleId === table.currentRoleId) m.roleId = null; });
-            table.currentRoleId = table.roles[0].id;
-            saveToStorage();
-            render();
+            // 残った枠から最初のものを選択
+            const sorted = getSortedRoles(table.roles, table.mode);
+            table.currentRoleId = sorted[0].id; saveToStorage(); render();
         }
 
-        function selectRole(roleId) {
-            const table = getCurrentTable();
-            table.currentRoleId = roleId;
-            renderConfigEditor();
-            render();
-        }
+        function selectRole(roleId) { const table = getCurrentTable(); table.currentRoleId = roleId; renderConfigEditor(); render(); }
 
         function saveRoleConfig() {
-            const table = getCurrentTable();
-            const role = table.roles.find(r => r.id === table.currentRoleId);
-            if(!role) return;
-
+            const table = getCurrentTable(); const role = table.roles.find(r => r.id === table.currentRoleId); if(!role) return;
             role.name = document.getElementById('edit-name').value || "未設定";
             role.limit = parseInt(document.getElementById('edit-limit').value) || 1;
             role.min = parseInt(document.getElementById('edit-min').value) || 0;
             role.priority = document.getElementById('edit-priority').value;
             role.detail = document.getElementById('edit-detail').value;
-
-            document.getElementById('selected-role-name').innerText = role.name;
-            saveToStorage();
+            document.getElementById('selected-role-name').innerText = role.name; saveToStorage();
             
-            // 役割カードの中身だけをサクッと部分更新するために再描画
-            const currentScroll = document.querySelector('.main-content').scrollTop;
+            // 入力中のスクロールとフォーカスを維持しつつリフレッシュ
             renderRoleGrid();
-            document.querySelector('.main-content').scrollTop = currentScroll;
         }
 
         function toggleAssign(memberId) {
-            const table = getCurrentTable();
-            const member = table.members.find(m => m.id === memberId);
-            if(!member) return;
-
-            if(member.roleId === null) {
-                member.roleId = table.currentRoleId;
-            } else {
-                member.roleId = null;
-            }
-            saveToStorage();
-            render();
+            const table = getCurrentTable(); const member = table.members.find(m => m.id === memberId); if(!member) return;
+            member.roleId = (member.roleId === null) ? table.currentRoleId : null; saveToStorage(); render();
         }
 
-        /* ─── 画面描画（レンダリング）ロジック ─── */
         function renderConfigEditor() {
-            const table = getCurrentTable();
-            const role = table.roles.find(r => r.id === table.currentRoleId);
-            if(!role) {
-                document.getElementById('config-editor-area').style.opacity = '0.5';
-                return;
-            }
+            const table = getCurrentTable(); const role = table.roles.find(r => r.id === table.currentRoleId);
+            if(!role) { document.getElementById('config-editor-area').style.opacity = '0.5'; return; }
             document.getElementById('config-editor-area').style.opacity = '1';
             document.getElementById('selected-role-name').innerText = role.name;
-            document.getElementById('edit-name').value = role.name;
-            document.getElementById('edit-limit').value = role.limit;
-            document.getElementById('edit-min').value = role.min;
-            document.getElementById('edit-priority').value = role.priority;
+            document.getElementById('edit-name').value = role.name; document.getElementById('edit-limit').value = role.limit;
+            document.getElementById('edit-min').value = role.min; document.getElementById('edit-priority').value = role.priority;
             document.getElementById('edit-detail').value = role.detail || "";
         }
 
         function renderRoleGrid() {
-            const table = getCurrentTable();
-            const grid = document.getElementById('role-grid');
-            grid.innerHTML = '';
+            const table = getCurrentTable(); const grid = document.getElementById('role-grid'); grid.innerHTML = '';
+            
+            // モードに応じたソートを適用して描画
+            const sortedRoles = getSortedRoles(table.roles, table.mode);
 
-            table.roles.forEach(role => {
-                const assigned = table.members.filter(m => m.roleId === role.id);
-                const count = assigned.length;
+            sortedRoles.forEach(role => {
+                const assigned = table.members.filter(m => m.roleId === role.id); const count = assigned.length;
+                let statusText = "OK", statusClass = "status-ok";
+                if(count > role.limit) { statusText = `定員超 (+${count - role.limit})`; statusClass = "status-over"; }
+                else if(count < role.min) { statusText = `不足 (最低 ${role.min})`; statusClass = "status-under"; }
 
-                let statusText = "OK";
-                let statusClass = "status-ok";
-                if(count > role.limit) {
-                    statusText = `定員オーバー (+${count - role.limit})`;
-                    statusClass = "status-over";
-                } else if(count < role.min) {
-                    statusText = `人数不足 (最低 ${role.min})`;
-                    statusClass = "status-under";
-                }
-
-                const card = document.createElement('div');
-                card.className = 'role-card';
-                if(table.currentRoleId === role.id) {
-                    card.style.borderColor = 'var(--primary)';
-                    card.style.background = '#f0fdf4';
-                }
+                const card = document.createElement('div'); card.className = 'role-card';
+                if(table.currentRoleId === role.id) { card.style.borderColor = 'var(--primary)'; card.style.background = '#f0fdf4'; }
                 card.onclick = () => selectRole(role.id);
 
                 let slotsHtml = '';
                 assigned.forEach(m => {
-                    slotsHtml += `
-                    <div class="member-badge" style="background:white; margin:4px 0;" onclick="event.stopPropagation(); toggleAssign(${m.id})">
-                        <span>${m.name}</span>
-                        <span class="remove-btn">❌</span>
-                    </div>`;
+                    slotsHtml += `<div class="member-badge" style="background:white; margin:4px 0;" onclick="event.stopPropagation(); toggleAssign(${m.id})"><span>${m.name}</span><span class="remove-btn">❌</span></div>`;
                 });
 
                 card.innerHTML = `
-                    <div class="role-header">
-                        <div>
-                            <div class="role-title">${role.name}</div>
-                            <span class="status-badge ${statusClass}">${statusText}</span>
-                        </div>
-                        <span class="priority-badge">優先度:${role.priority}</span>
-                    </div>
-                    <div class="role-limit-hint" style="font-size:0.8em; color:#64748b;">目安: 最低${role.min}人 / 定員${role.limit}人 (現在:${count}人)</div>
+                    <div class="role-header"><div><div class="role-title">${role.name}</div><span class="status-badge ${statusClass}">${statusText}</span></div><span class="priority-badge">優先度:${role.priority}</span></div>
+                    <div style="font-size:0.8em; color:#64748b;">目安: 最低${role.min}人 / 定員${role.limit}人 (現在:${count}人)</div>
                     <div class="role-slots">${slotsHtml || '<span style="color:#aaa; font-size:0.85em;">空き枠</span>'}</div>
                     ${role.detail ? `<div class="role-detail-text">${role.detail}</div>` : ''}
                 `;
@@ -560,128 +478,147 @@
 
         function render() {
             const table = getCurrentTable();
-
-            // ヘッダー・基本設定の同期
             document.getElementById('current-table-title').innerText = table.name;
             document.getElementById('current-table-mode-display').innerText = table.mode;
             document.getElementById('tableNameInput').value = table.name;
             document.getElementById('tableModeInput').value = table.mode;
 
-            renderTabs();
-            renderConfigEditor();
+            renderTabs(); renderConfigEditor();
 
-            // 未割り当てリストの描画
-            const unassignedList = document.getElementById('unassigned-list');
-            unassignedList.innerHTML = '';
+            const unassignedList = document.getElementById('unassigned-list'); unassignedList.innerHTML = '';
             const unassigned = table.members.filter(m => m.roleId === null);
             document.getElementById('unassigned-count').innerText = unassigned.length;
 
             table.members.forEach(m => {
-                if(m.roleId !== null) return; // アサイン済みの人はここには出さない
-                const div = document.createElement('div');
-                div.className = 'member-badge';
+                if(m.roleId !== null) return;
+                const div = document.createElement('div'); div.className = 'member-badge';
                 div.innerHTML = `<span>${m.name}</span> <button class="remove-btn" onclick="event.stopPropagation(); removeMember(${m.id})">🗑️</button>`;
-                div.onclick = () => toggleAssign(m.id);
-                unassignedList.appendChild(div);
+                div.onclick = () => toggleAssign(m.id); unassignedList.appendChild(div);
             });
-
-            // 役割カード一覧の描画
             renderRoleGrid();
         }
 
-        /* ─── ビューアー（プレビュー画面）の表示 ─── */
+        /* ─── 🔍 役割表を確認（プレビュー表示ロジック） ─── */
         function openViewer() {
             const table = getCurrentTable();
             document.getElementById('view-title').innerText = table.name;
-            
-            // 出力日時は「日付のみ」に修正 (YYYY/MM/DD)
             const today = new Date();
             document.getElementById('view-date').innerText = `出力日: ${today.getFullYear()}/${String(today.getMonth()+1).padStart(2,'0')}/${String(today.getDate()).padStart(2,'0')}`;
 
-            // 右側の役割カードグリッドをそのまま複製してプレビューエリアに移植
-            const viewGrid = document.getElementById('view-grid');
-            viewGrid.innerHTML = '';
-            const cloneGrid = document.getElementById('role-grid').cloneNode(true);
-            
-            // 複製した枠から、編集用の緑背景やクリックイベントを完全に排除するクリーンアップ
-            const cards = cloneGrid.querySelectorAll('.role-card');
-            cards.forEach(card => {
-                card.style.background = 'white';
-                card.style.borderColor = 'var(--border)';
-                card.onclick = null;
-            });
+            const dynamicContentContainer = document.getElementById('view-dynamic-content');
+            dynamicContentContainer.innerHTML = '';
 
-            viewGrid.appendChild(cloneGrid);
+            // モード別ソート済みデータを取得
+            const sortedRoles = getSortedRoles(table.roles, table.mode);
+
+            if (table.mode === "シフト表モード") {
+                const tableEl = document.createElement('table');
+                tableEl.className = 'timeline-table';
+
+                sortedRoles.forEach(role => {
+                    const assigned = table.members.filter(m => m.roleId === role.id);
+                    const row = document.createElement('tr');
+
+                    const th = document.createElement('th');
+                    th.innerHTML = `
+                        <div class="timeline-row-title">${role.name}</div>
+                        ${role.detail ? `<span class="timeline-detail-box">${role.detail}</span>` : ''}
+                    `;
+
+                    const td = document.createElement('td');
+                    const memberContainer = document.createElement('div');
+                    memberContainer.className = 'timeline-member-container';
+
+                    if (assigned.length > 0) {
+                        assigned.forEach(m => {
+                            const tag = document.createElement('span');
+                            tag.className = 'timeline-member-tag';
+                            tag.innerText = m.name;
+                            memberContainer.appendChild(tag);
+                        });
+                    } else {
+                        memberContainer.innerHTML = '<span class="timeline-empty-text">配置なし</span>';
+                    }
+
+                    td.appendChild(memberContainer);
+                    row.appendChild(th);
+                    row.appendChild(td);
+                    tableEl.appendChild(row);
+                });
+                dynamicContentContainer.appendChild(tableEl);
+            } else {
+                const gridDiv = document.createElement('div');
+                gridDiv.className = 'role-grid';
+                
+                sortedRoles.forEach(role => {
+                    const assigned = table.members.filter(m => m.roleId === role.id);
+                    const card = document.createElement('div');
+                    card.className = 'role-card';
+                    card.style.background = 'white';
+                    card.style.borderColor = 'var(--border)';
+                    card.style.boxShadow = 'none';
+
+                    let membersHtml = '';
+                    assigned.forEach(m => {
+                        membersHtml += `<div style="background:#f1f5f9; padding:6px 10px; margin:4px 0; border-radius:4px; font-weight:bold; font-size:0.9em;">${m.name}</div>`;
+                    });
+
+                    card.innerHTML = `
+                        <div style="font-weight:bold; font-size:1.05em; border-bottom:2px solid #f1f5f9; padding-bottom:6px; margin-bottom:8px; color:var(--primary);">${role.name}</div>
+                        <div style="min-height:40px;">${membersHtml || '<span style="color:#aaa; font-size:0.85em;">空き枠</span>'}</div>
+                        ${role.detail ? `<div class="role-detail-text" style="background:#fafafa; border-color:#e2e8f0;">${role.detail}</div>` : ''}
+                    `;
+                    gridDiv.appendChild(card);
+                });
+                dynamicContentContainer.appendChild(gridDiv);
+            }
+
             document.getElementById('viewerModal').style.display = 'flex';
         }
 
-        function closeViewer() {
-            document.getElementById('viewerModal').style.display = 'none';
-        }
+        function closeViewer() { document.getElementById('viewerModal').style.display = 'none'; }
 
-        /* ─── 画像保存 ＆ コピー機能 ─── */
         function downloadImage() {
-            const target = document.getElementById('viewer-capture-area');
-            const table = getCurrentTable();
-            html2canvas(target, { scale: 2 }).then(canvas => {
-                const link = document.createElement('a');
-                link.download = `${table.name}.png`;
-                link.href = canvas.toDataURL('image/png');
-                link.click();
+            const target = document.getElementById('viewer-capture-area'); const table = getCurrentTable();
+            html2canvas(target, { scale: 2, backgroundColor: "#ffffff" }).then(canvas => {
+                const link = document.createElement('a'); link.download = `${table.name}.png`;
+                link.href = canvas.toDataURL('image/png'); link.click();
             });
         }
 
         function copyImageToClipboard() {
             const target = document.getElementById('viewer-capture-area');
-            html2canvas(target, { scale: 2 }).then(canvas => {
+            html2canvas(target, { scale: 2, backgroundColor: "#ffffff" }).then(canvas => {
                 canvas.toBlob(blob => {
                     const item = new ClipboardItem({ "image/png": blob });
                     navigator.clipboard.write([item]).then(() => {
-                        alert("共有用画像をクリップボードにコピーしました！LINEやSlackにそのまま貼り付け(Ctrl+V)できます。");
-                    }).catch(err => {
-                        alert("お使いのブラウザのセキュリティ制限により直接コピーできませんでした。保存ボタンをご利用ください。");
-                    });
+                        alert("共有用画像をクリップボードにコピーしました！");
+                    }).catch(err => { alert("保存ボタンをご利用ください。"); });
                 });
             });
         }
 
-        /* ─── 外部ファイル入出力 (JSON) ─── */
         function exportJSON() {
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
-            const dlAnchor = document.createElement('a');
-            dlAnchor.setAttribute("href", dataStr);
-            dlAnchor.setAttribute("download", `シフト役割全データ_${new Date().toISOString().slice(0,10)}.json`);
-            dlAnchor.click();
+            const dlAnchor = document.createElement('a'); dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", `シフト役割システムデータ_${new Date().toISOString().slice(0,10)}.json`); dlAnchor.click();
         }
 
         function importJSON(event) {
-            const file = event.target.files[0];
-            if (!file) return;
+            const file = event.target.files[0]; if (!file) return;
             const reader = new FileReader();
             reader.onload = function(e) {
                 try {
                     const imported = JSON.parse(e.target.result);
-                    if(imported.activeTableId && imported.tables) {
-                        appState = imported;
-                        saveToStorage();
-                        render();
-                        alert("全データを正常にインポートしました！");
-                    } else {
-                        alert("ファイルの形式が正しくありません。");
-                    }
-                } catch (err) {
-                    alert("ファイルの読み込み中にエラーが発生しました。");
-                }
+                    if(imported.activeTableId && imported.tables) { appState = imported; saveToStorage(); render(); alert("読み込みが完了しました！"); }
+                    else { alert("形式が正しくありません。"); }
+                } catch (err) { alert("エラーが発生しました。"); }
             };
             reader.readAsText(file);
         }
 
-        // 起動処理
-        const startTable = getCurrentTable();
-        render();
-        if(startTable && startTable.roles.length > 0) {
-            selectRole(startTable.roles[0].id);
-        }
+        const startTable = getCurrentTable(); render();
+        if(startTable && startTable.roles.length > 0) { selectRole(startTable.roles[0].id); }
     </script>
 </body>
 </html>
